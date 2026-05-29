@@ -11,9 +11,9 @@
 @section('content')
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h6 class="mb-0"><i class="fas fa-baby mr-2"></i>Daftar Balita</h6>
+        <h6 class="mb-0"><i class="fas fa-baby me-2"></i>Daftar Balita</h6>
         <a href="{{ route('admin.balita.create') }}" class="btn btn-primary btn-sm">
-            <i class="fas fa-plus mr-1"></i> Tambah Balita
+            <i class="fas fa-plus me-1"></i> Tambah Balita
         </a>
     </div>
 
@@ -68,7 +68,7 @@
                         <th>Posyandu</th>
                         <th>Status Gizi</th>
                         <th>BB / TB</th>
-                        <th width="12%">Aksi</th>
+                        <th width="15%">Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -76,7 +76,7 @@
                         <tr>
                             <td>{{ $balita->firstItem() + $i }}</td>
                             <td>
-                                <div class="font-weight-bold">{{ $b->nama }}</div>
+                                <div class="fw-bold">{{ $b->nama }}</div>
                                 @if($b->nik)
                                     <small class="text-muted">NIK: {{ $b->nik }}</small>
                                 @endif
@@ -106,32 +106,35 @@
                                 @endif
                             </td>
                             <td>
-                                <a href="{{ route('admin.balita.show', $b) }}"
-                                   class="btn btn-info btn-xs" title="Detail">
-                                    <i class="fas fa-eye"></i>
-                                </a>
-                                <a href="{{ route('admin.pengukuran.create') }}?balita_id={{ $b->id }}"
-                                   class="btn btn-success btn-xs" title="Ukur">
-                                    <i class="fas fa-weight"></i>
-                                </a>
-                                <a href="{{ route('admin.balita.edit', $b) }}"
-                                   class="btn btn-warning btn-xs" title="Edit">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                                <form method="POST" action="{{ route('admin.balita.destroy', $b) }}"
-                                      class="d-inline"
-                                      onsubmit="return confirm('Hapus data balita {{ $b->nama }}?')">
-                                    @csrf @method('DELETE')
-                                    <button type="submit" class="btn btn-danger btn-xs" title="Hapus">
-                                        <i class="fas fa-trash"></i>
-                                    </button>
-                                </form>
+                                {{-- Tombol aksi rata dalam satu baris --}}
+                                <div class="d-flex gap-1 align-items-center flex-wrap">
+                                    <a href="{{ route('admin.balita.show', $b->id) }}"
+                                       class="btn btn-info btn-sm px-2 py-1" title="Detail">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                    <a href="{{ route('admin.pengukuran.create') }}?balita_id={{ $b->id }}"
+                                       class="btn btn-success btn-sm px-2 py-1" title="Ukur">
+                                        <i class="fas fa-weight"></i>
+                                    </a>
+                                    <a href="{{ route('admin.balita.edit', $b->id) }}"
+                                       class="btn btn-warning btn-sm px-2 py-1" title="Edit">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <form method="POST" action="{{ route('admin.balita.destroy', $b->id) }}"
+                                          class="d-inline m-0"
+                                          onsubmit="return confirm('Hapus data balita {{ $b->nama }}?')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="btn btn-danger btn-sm px-2 py-1" title="Hapus">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </form>
+                                </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
                             <td colspan="8" class="text-center text-muted py-4">
-                                <i class="fas fa-baby fa-2x mb-2 d-block text-light"></i>
+                                <i class="fas fa-baby fa-2x mb-2 d-block"></i>
                                 Tidak ada data balita ditemukan.
                             </td>
                         </tr>

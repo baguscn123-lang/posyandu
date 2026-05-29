@@ -10,150 +10,103 @@
 @endsection
 
 @section('content')
-<div class="row">
-    {{-- Info Balita --}}
-    <div class="col-md-4">
-        <div class="card card-primary">
-            <div class="card-header">
-                <h3 class="card-title"><i class="fas fa-baby mr-2"></i>Info Balita</h3>
-            </div>
-            <div class="card-body">
-                <dl class="row mb-0">
-                    <dt class="col-5">Nama</dt>
-                    <dd class="col-7">{{ $pengukuran->balita->nama ?? '-' }}</dd>
-                    <dt class="col-5">Jenis Kelamin</dt>
-                    <dd class="col-7">{{ $pengukuran->balita->jenis_kelamin_text ?? '-' }}</dd>
-                    <dt class="col-5">Umur</dt>
-                    <dd class="col-7">{{ $pengukuran->umur_bulan }} bulan</dd>
-                    <dt class="col-5">Tgl Ukur</dt>
-                    <dd class="col-7">{{ $pengukuran->tanggal_ukur->format('d M Y') }}</dd>
-                    <dt class="col-5">Kader</dt>
-                    <dd class="col-7">{{ $pengukuran->kader->name ?? '-' }}</dd>
-                    <dt class="col-5">Posyandu</dt>
-                    <dd class="col-7">{{ $pengukuran->posyandu->nama ?? '-' }}</dd>
-                </dl>
-            </div>
-        </div>
+<div class="row g-4 justify-content-center">
+<div class="col-lg-8">
 
-        <div class="card card-info">
-            <div class="card-header">
-                <h3 class="card-title"><i class="fas fa-ruler mr-2"></i>Hasil Ukur</h3>
-            </div>
-            <div class="card-body">
-                <div class="row text-center">
-                    <div class="col-4">
-                        <div class="h4 text-primary font-weight-bold">{{ $pengukuran->berat_badan }}</div>
-                        <small class="text-muted">BB (kg)</small>
-                    </div>
-                    <div class="col-4">
-                        <div class="h4 text-success font-weight-bold">{{ $pengukuran->tinggi_badan }}</div>
-                        <small class="text-muted">TB (cm)</small>
-                    </div>
-                    <div class="col-4">
-                        <div class="h4 text-info font-weight-bold">{{ $pengukuran->lingkar_kepala ?? '-' }}</div>
-                        <small class="text-muted">LK (cm)</small>
-                    </div>
+    {{-- Header --}}
+    <div class="card mb-4">
+        <div class="card-body d-flex justify-content-between align-items-start flex-wrap gap-3">
+            <div>
+                <h5 style="color:var(--text-h);font-weight:800;margin-bottom:4px;">
+                    {{ $pengukuran->balita->nama ?? 'Balita' }}
+                </h5>
+                <div style="font-size:.85rem;color:var(--text-muted)">
+                    <i class="fas fa-clinic-medical me-1"></i>{{ $pengukuran->posyandu->nama ?? '-' }}
+                    &nbsp;|&nbsp;
+                    <i class="fas fa-calendar me-1"></i>{{ $pengukuran->tanggal_ukur->format('d F Y') }}
+                    &nbsp;|&nbsp;
+                    <i class="fas fa-clock me-1"></i>{{ $pengukuran->umur_bulan }} bulan
                 </div>
             </div>
-        </div>
-    </div>
-
-    {{-- Hasil Z-Score --}}
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header">
-                <h3 class="card-title"><i class="fas fa-chart-line mr-2"></i>Hasil Z-Score WHO 2006</h3>
-            </div>
-            <div class="card-body">
-                <div class="row">
-                    {{-- BB/U --}}
-                    <div class="col-md-4">
-                        <div class="card border-{{ $pengukuran->status_gizi_color }} mb-0">
-                            <div class="card-body text-center">
-                                <div class="h2 font-weight-bold text-{{ $pengukuran->status_gizi_color }}">
-                                    {{ $pengukuran->zscore_bbu ?? '-' }}
-                                </div>
-                                <p class="mb-1 font-weight-bold">Z-Score BB/U</p>
-                                <span class="badge badge-{{ $pengukuran->status_gizi_color }} px-3 py-2">
-                                    {{ $pengukuran->status_bbu ?? '-' }}
-                                </span>
-                                <p class="text-muted mt-2 mb-0"><small>Berat Badan per Umur</small></p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- TB/U --}}
-                    <div class="col-md-4">
-                        <div class="card border-{{ $pengukuran->status_tbu_color }} mb-0">
-                            <div class="card-body text-center">
-                                <div class="h2 font-weight-bold text-{{ $pengukuran->status_tbu_color }}">
-                                    {{ $pengukuran->zscore_tbu ?? '-' }}
-                                </div>
-                                <p class="mb-1 font-weight-bold">Z-Score TB/U</p>
-                                <span class="badge badge-{{ $pengukuran->status_tbu_color }} px-3 py-2">
-                                    {{ $pengukuran->status_tbu ?? '-' }}
-                                </span>
-                                <p class="text-muted mt-2 mb-0"><small>Tinggi Badan per Umur</small></p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- BB/TB --}}
-                    <div class="col-md-4">
-                        @php
-                            $colorBbtb = match($pengukuran->status_bbtb) {
-                                'Sangat Kurus' => 'danger', 'Kurus' => 'warning',
-                                'Normal' => 'success', default => 'info'
-                            };
-                        @endphp
-                        <div class="card border-{{ $colorBbtb }} mb-0">
-                            <div class="card-body text-center">
-                                <div class="h2 font-weight-bold text-{{ $colorBbtb }}">
-                                    {{ $pengukuran->zscore_bbtb ?? '-' }}
-                                </div>
-                                <p class="mb-1 font-weight-bold">Z-Score BB/TB</p>
-                                <span class="badge badge-{{ $colorBbtb }} px-3 py-2">
-                                    {{ $pengukuran->status_bbtb ?? '-' }}
-                                </span>
-                                <p class="text-muted mt-2 mb-0"><small>Berat Badan per Tinggi</small></p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                @if($pengukuran->isBerisiko())
-                <div class="alert alert-danger mt-3 mb-0">
-                    <i class="fas fa-exclamation-triangle mr-2"></i>
-                    <strong>Perhatian!</strong> Balita ini terindikasi berisiko. Segera lakukan penanganan dan konsultasi dengan tenaga kesehatan.
-                </div>
-                @else
-                <div class="alert alert-success mt-3 mb-0">
-                    <i class="fas fa-check-circle mr-2"></i>
-                    <strong>Status Gizi Normal.</strong> Pertumbuhan balita dalam rentang normal.
-                </div>
-                @endif
-
-                @if($pengukuran->catatan)
-                <div class="mt-3">
-                    <label class="font-weight-bold"><i class="fas fa-sticky-note mr-1"></i> Catatan:</label>
-                    <p class="text-muted mb-0">{{ $pengukuran->catatan }}</p>
-                </div>
-                @endif
-            </div>
-            <div class="card-footer d-flex justify-content-between">
-                <a href="{{ route('admin.pengukuran.index') }}" class="btn btn-secondary">
-                    <i class="fas fa-arrow-left mr-1"></i> Kembali
+            <div class="d-flex gap-2">
+                <a href="{{ route('admin.pengukuran.edit', $pengukuran) }}" class="btn btn-sm"
+                   style="background:var(--yellow-bg);color:var(--yellow);border:1px solid var(--yellow-border);">
+                    <i class="fas fa-edit me-1"></i>Edit
                 </a>
-                <div>
-                    <a href="{{ route('admin.pengukuran.edit', $pengukuran) }}" class="btn btn-warning mr-1">
-                        <i class="fas fa-edit mr-1"></i> Edit
-                    </a>
-                    <a href="{{ route('admin.balita.show', $pengukuran->balita) }}" class="btn btn-info">
-                        <i class="fas fa-baby mr-1"></i> Lihat Profil Balita
-                    </a>
-                </div>
+                <a href="{{ route('admin.balita.show', $pengukuran->balita) }}" class="btn btn-sm"
+                   style="background:var(--blue-bg);color:var(--blue);border:1px solid var(--blue-border);">
+                    <i class="fas fa-baby me-1"></i>Profil Balita
+                </a>
             </div>
         </div>
     </div>
+
+    {{-- Antropometri --}}
+    <div class="row g-3 mb-4">
+        @php
+            $antro = [
+                ['Berat Badan', $pengukuran->berat_badan.' kg', 'fas fa-weight-hanging', 'brand'],
+                ['Tinggi Badan', $pengukuran->tinggi_badan.' cm', 'fas fa-ruler-vertical', 'teal'],
+                ['Lingkar Kepala', ($pengukuran->lingkar_kepala ?? '-').($pengukuran->lingkar_kepala ? ' cm' : ''), 'fas fa-circle', 'pink'],
+            ];
+        @endphp
+        @foreach($antro as [$label,$val,$icon,$color])
+        <div class="col-md-4">
+            <div class="card text-center py-3">
+                <i class="{{ $icon }} mb-2" style="font-size:1.5rem;color:var(--{{ $color }})"></i>
+                <div style="font-size:.75rem;color:var(--text-muted);">{{ $label }}</div>
+                <div style="font-size:1.5rem;font-weight:800;color:var(--text-h);">{{ $val }}</div>
+            </div>
+        </div>
+        @endforeach
+    </div>
+
+    {{-- Z-Score --}}
+    <div class="card mb-4">
+        <div class="card-header"><i class="fas fa-calculator me-2" style="color:var(--brand2)"></i>Hasil Z-Score WHO 2006</div>
+        <div class="card-body">
+            <div class="row g-3 text-center">
+                @php
+                    $scores = [
+                        ['BB/U', 'Berat Badan per Umur', $pengukuran->zscore_bbu, $pengukuran->status_bbu, $pengukuran->status_gizi_color],
+                        ['TB/U', 'Tinggi Badan per Umur', $pengukuran->zscore_tbu, $pengukuran->status_tbu, $pengukuran->status_tbu_color],
+                        ['BB/TB', 'Berat per Tinggi Badan', $pengukuran->zscore_bbtb, $pengukuran->status_bbtb, 'secondary'],
+                    ];
+                @endphp
+                @foreach($scores as [$short,$long,$z,$status,$color])
+                <div class="col-md-4">
+                    <div style="background:var(--bg-card2);border-radius:var(--radius);padding:20px;border:1px solid var(--border);">
+                        <div style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;letter-spacing:.5px;">{{ $long }}</div>
+                        <div style="font-size:2rem;font-weight:900;color:{{ $z !== null && $z < -2 ? 'var(--red)' : ($z > 2 ? 'var(--yellow)' : 'var(--green)') }};margin:8px 0;">
+                            {{ $z !== null ? ($z > 0 ? '+' : '') . $z : '—' }}
+                        </div>
+                        <span class="badge bg-{{ $color }}">{{ $status ?? '—' }}</span>
+                    </div>
+                </div>
+                @endforeach
+            </div>
+
+            @if($pengukuran->catatan)
+            <div class="mt-3 p-3 rounded" style="background:var(--bg-card2);border:1px solid var(--border);">
+                <div style="font-size:.75rem;color:var(--text-muted);margin-bottom:4px;">Catatan</div>
+                <div style="color:var(--text-p);">{{ $pengukuran->catatan }}</div>
+            </div>
+            @endif
+        </div>
+    </div>
+
+    {{-- Dicatat oleh --}}
+    <div class="card">
+        <div class="card-body d-flex align-items-center gap-3" style="font-size:.85rem;">
+            <i class="fas fa-user-nurse fa-2x" style="color:var(--brand2)"></i>
+            <div>
+                <div style="color:var(--text-muted);">Dicatat oleh</div>
+                <div style="color:var(--text-h);font-weight:700;">{{ $pengukuran->kader->name ?? 'Sistem' }}</div>
+                <div style="color:var(--text-muted);font-size:.75rem;">{{ $pengukuran->created_at->format('d M Y, H:i') }}</div>
+            </div>
+        </div>
+    </div>
+
+</div>
 </div>
 @endsection

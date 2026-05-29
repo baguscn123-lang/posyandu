@@ -9,96 +9,118 @@
 @endsection
 
 @section('content')
-<div class="card mb-3">
-    <div class="card-body py-2">
-        <form method="GET" class="form-inline">
-            <input type="text" name="search" class="form-control form-control-sm mr-2"
-                placeholder="Cari nama / email..." value="{{ request('search') }}" style="width:220px">
-            <select name="role" class="form-control form-control-sm mr-2">
-                <option value="">Semua Role</option>
-                @foreach($roles as $r)
-                    <option value="{{ $r->name }}" {{ request('role') == $r->name ? 'selected' : '' }}>
-                        {{ ucfirst($r->name) }}
-                    </option>
-                @endforeach
-            </select>
-            <select name="status" class="form-control form-control-sm mr-2">
-                <option value="">Semua Status</option>
-                <option value="active" {{ request('status') == 'active' ? 'selected' : '' }}>Aktif</option>
-                <option value="inactive" {{ request('status') == 'inactive' ? 'selected' : '' }}>Tidak Aktif</option>
-            </select>
-            <button type="submit" class="btn btn-primary btn-sm mr-1"><i class="fas fa-search"></i> Filter</button>
-            <a href="{{ route('admin.users.index') }}" class="btn btn-secondary btn-sm"><i class="fas fa-times"></i> Reset</a>
-        </form>
-    </div>
-</div>
-
 <div class="card">
     <div class="card-header d-flex justify-content-between align-items-center">
-        <h3 class="card-title"><i class="fas fa-users-cog mr-2"></i>Daftar Pengguna</h3>
-        <a href="{{ route('admin.users.create') }}" class="btn btn-primary btn-sm">
-            <i class="fas fa-user-plus mr-1"></i> Tambah User
+        <span><i class="fas fa-users-cog me-2" style="color:var(--brand2)"></i>Daftar User</span>
+        <a href="{{ route('admin.users.create') }}" class="btn btn-sm btn-primary">
+            <i class="fas fa-plus me-1"></i>Tambah User
         </a>
     </div>
+
+    {{-- Filter --}}
+    <div class="card-body border-bottom py-2">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <input type="text" name="search" class="form-control form-control-sm"
+                       placeholder="Cari nama / email..." value="{{ request('search') }}">
+            </div>
+            <div class="col-md-3">
+                <select name="role" class="form-control form-control-sm">
+                    <option value="">-- Semua Role --</option>
+                    @foreach(['admin','kader','ortu'] as $r)
+                        <option value="{{ $r }}" {{ request('role') === $r ? 'selected' : '' }}>{{ ucfirst($r) }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-1">
+                <button class="btn btn-secondary btn-sm w-100"><i class="fas fa-search"></i></button>
+            </div>
+            @if(request()->hasAny(['search','role']))
+            <div class="col-md-1">
+                <a href="{{ route('admin.users.index') }}" class="btn btn-outline-secondary btn-sm w-100"><i class="fas fa-times"></i></a>
+            </div>
+            @endif
+        </form>
+    </div>
+
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
-                <thead class="thead-light">
+            <table class="table table-hover table-sm mb-0">
+                <thead>
                     <tr>
+                        <th>No</th>
                         <th>Nama</th>
                         <th>Email</th>
                         <th>Role</th>
-                        <th>Telepon</th>
+                        <th>Posyandu (Kader)</th>
                         <th>Status</th>
-                        <th>Dibuat</th>
-                        <th class="text-center">Aksi</th>
+                        <th>Aksi</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @forelse($users as $u)
+                    @forelse($users as $i => $u)
                     <tr>
+                        <td>{{ $users->firstItem() + $i }}</td>
                         <td>
-                            <div class="d-flex align-items-center">
-                                <img src="https://ui-avatars.com/api/?name={{ urlencode($u->name) }}&size=32&background=0d6efd&color=fff"
-                                    class="img-circle mr-2" style="width:32px;height:32px;">
-                                {{ $u->name }}
-                                @if($u->id === auth()->id())
-                                    <span class="badge badge-primary ml-1">Anda</span>
-                                @endif
+                            <div class="d-flex align-items-center gap-2">
+                                <div style="width:32px;height:32px;border-radius:9px;flex-shrink:0;
+                                            background:linear-gradient(135deg,var(--brand),#a855f7);
+                                            display:flex;align-items:center;justify-content:center;
+                                            font-size:11px;font-weight:800;color:#fff;">
+                                    {{ $u->initials }}
+                                </div>
+                                <div>
+                                    <div style="color:var(--text-h);font-weight:600;">{{ $u->name }}</div>
+                                    @if($u->phone)
+                                        <div style="font-size:.72rem;color:var(--text-muted)">{{ $u->phone }}</div>
+                                    @endif
+                                </div>
                             </div>
                         </td>
-                        <td>{{ $u->email }}</td>
+                        <td style="font-size:.82rem;">{{ $u->email }}</td>
                         <td>
                             @foreach($u->roles as $role)
-                                <span class="badge badge-{{ $role->name == 'admin' ? 'danger' : ($role->name == 'kader' ? 'warning' : 'info') }}">
-                                    {{ ucfirst($role->name) }}
-                                </span>
+                                @php
+                                    $rc = match($role->name) {
+                                        'admin' => 'danger', 'kader' => 'warning', default => 'info'
+                                    };
+                                @endphp
+                                <span class="badge bg-{{ $rc }}">{{ $role->name }}</span>
                             @endforeach
                         </td>
-                        <td>{{ $u->phone ?? '-' }}</td>
-                        <td>
-                            <span class="badge badge-{{ $u->status == 'active' ? 'success' : 'secondary' }}">
-                                {{ $u->status == 'active' ? 'Aktif' : 'Tidak Aktif' }}
-                            </span>
+                        <td style="font-size:.8rem;">
+                            @if($u->isKader() && $u->kaderPosyandus->isNotEmpty())
+                                @foreach($u->kaderPosyandus as $pos)
+                                    <span style="color:var(--teal)"><i class="fas fa-clinic-medical me-1" style="font-size:.7rem"></i>{{ $pos->nama }}</span><br>
+                                @endforeach
+                            @else
+                                <span style="color:var(--text-muted)">—</span>
+                            @endif
                         </td>
-                        <td>{{ $u->created_at->format('d/m/Y') }}</td>
-                        <td class="text-center">
+                        <td>
+                            @if($u->status === 'active')
+                                <span class="badge" style="background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);">Aktif</span>
+                            @else
+                                <span class="badge" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);">Nonaktif</span>
+                            @endif
+                        </td>
+                        <td>
                             <a href="{{ route('admin.users.edit', $u) }}" class="btn btn-warning btn-xs" title="Edit">
                                 <i class="fas fa-edit"></i>
                             </a>
                             @if($u->id !== auth()->id())
-                            <form action="{{ route('admin.users.destroy', $u) }}" method="POST" class="d-inline"
-                                onsubmit="return confirm('Hapus user ini?')">
+                            <form method="POST" action="{{ route('admin.users.destroy', $u) }}" class="d-inline"
+                                  onsubmit="return confirm('Hapus user {{ $u->name }}?')">
                                 @csrf @method('DELETE')
-                                <button class="btn btn-danger btn-xs" title="Hapus"><i class="fas fa-trash"></i></button>
+                                <button class="btn btn-danger btn-xs"><i class="fas fa-trash"></i></button>
                             </form>
                             @endif
                         </td>
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="text-center py-4 text-muted">
-                            <i class="fas fa-inbox fa-2x mb-2 d-block"></i>Belum ada data user
+                        <td colspan="7" class="text-center py-4" style="color:var(--text-muted)">
+                            <i class="fas fa-users fa-2x mb-2 d-block"></i>Tidak ada user ditemukan.
                         </td>
                     </tr>
                     @endforelse

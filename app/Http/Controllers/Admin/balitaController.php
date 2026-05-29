@@ -15,8 +15,11 @@ class BalitaController extends Controller
         $query = Balita::with(['posyandu', 'pengukuranTerakhir']);
 
         if ($request->filled('search')) {
-            $query->where('nama', 'like', '%' . $request->search . '%')
-                  ->orWhere('nik', 'like', '%' . $request->search . '%');
+            $search = $request->search;
+            $query->where(function ($q) use ($search) {
+                $q->where('nama', 'like', '%' . $search . '%')
+                  ->orWhere('nik',  'like', '%' . $search . '%');
+            });
         }
 
         if ($request->filled('posyandu_id')) {
@@ -31,8 +34,8 @@ class BalitaController extends Controller
             $query->where('status', $request->status);
         }
 
-        $balita    = $query->orderBy('nama')->paginate(15)->withQueryString();
-        $posyandu  = Posyandu::where('status', 'active')->orderBy('nama')->get();
+        $balita   = $query->orderBy('nama')->paginate(15)->withQueryString();
+        $posyandu = Posyandu::where('status', 'active')->orderBy('nama')->get();
 
         return view('admin.balita.index', compact('balita', 'posyandu'));
     }
@@ -47,18 +50,29 @@ class BalitaController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'nik'            => 'nullable|string|max:20|unique:balita,nik',
-            'nama'           => 'required|string|max:100',
-            'jenis_kelamin'  => 'required|in:L,P',
-            'tanggal_lahir'  => 'required|date|before:today',
-            'tempat_lahir'   => 'nullable|string|max:100',
-            'nama_ayah'      => 'nullable|string|max:100',
-            'nama_ibu'       => 'required|string|max:100',
-            'alamat'         => 'required|string',
-            'telepon_ortu'   => 'nullable|string|max:20',
-            'posyandu_id'    => 'required|exists:posyandu,id',
-            'user_id'        => 'nullable|exists:users,id',
+            'nik'           => 'nullable|string|max:20|unique:balita,nik',
+            'nama'          => 'required|string|max:100',
+            'jenis_kelamin' => 'required|in:L,P',
+            'tanggal_lahir' => 'required|date|before:today',
+            'tempat_lahir'  => 'nullable|string|max:100',
+            'nama_ayah'     => 'nullable|string|max:100',
+            'nama_ibu'      => 'required|string|max:100',
+            'alamat'        => 'required|string',
+            'telepon_ortu'  => 'nullable|string|max:20',
+            'posyandu_id'   => 'required|exists:posyandu,id',
+            'ortu_user_id'  => 'nullable|exists:users,id',
         ]);
+
+        // Cegah duplikat: nama + tanggal_lahir + nama_ibu yang sama
+        $duplikat = Balita::where('nama', $data['nama'])
+            ->where('tanggal_lahir', $data['tanggal_lahir'])
+            ->where('nama_ibu', $data['nama_ibu'])
+            ->exists();
+
+        if ($duplikat) {
+            return back()->withInput()
+                ->withErrors(['nama' => 'Data balita "'.$data['nama'].'" dengan tanggal lahir dan nama ibu yang sama sudah terdaftar.']);
+        }
 
         Balita::create($data);
 
@@ -92,19 +106,31 @@ class BalitaController extends Controller
     public function update(Request $request, Balita $balita)
     {
         $data = $request->validate([
-            'nik'            => 'nullable|string|max:20|unique:balita,nik,' . $balita->id,
-            'nama'           => 'required|string|max:100',
-            'jenis_kelamin'  => 'required|in:L,P',
-            'tanggal_lahir'  => 'required|date|before:today',
-            'tempat_lahir'   => 'nullable|string|max:100',
-            'nama_ayah'      => 'nullable|string|max:100',
-            'nama_ibu'       => 'required|string|max:100',
-            'alamat'         => 'required|string',
-            'telepon_ortu'   => 'nullable|string|max:20',
-            'posyandu_id'    => 'required|exists:posyandu,id',
-            'user_id'        => 'nullable|exists:users,id',
-            'status'         => 'required|in:active,inactive',
+            'nik'           => 'nullable|string|max:20|unique:balita,nik,' . $balita->id,
+            'nama'          => 'required|string|max:100',
+            'jenis_kelamin' => 'required|in:L,P',
+            'tanggal_lahir' => 'required|date|before:today',
+            'tempat_lahir'  => 'nullable|string|max:100',
+            'nama_ayah'     => 'nullable|string|max:100',
+            'nama_ibu'      => 'required|string|max:100',
+            'alamat'        => 'required|string',
+            'telepon_ortu'  => 'nullable|string|max:20',
+            'posyandu_id'   => 'required|exists:posyandu,id',
+            'ortu_user_id'  => 'nullable|exists:users,id',
+            'status'        => 'required|in:active,inactive',
         ]);
+
+        // Cegah duplikat saat update (kecuali data dirinya sendiri)
+        $duplikat = Balita::where('nama', $data['nama'])
+            ->where('tanggal_lahir', $data['tanggal_lahir'])
+            ->where('nama_ibu', $data['nama_ibu'])
+            ->where('id', '!=', $balita->id)
+            ->exists();
+
+        if ($duplikat) {
+            return back()->withInput()
+                ->withErrors(['nama' => 'Data balita "'.$data['nama'].'" dengan tanggal lahir dan nama ibu yang sama sudah terdaftar.']);
+        }
 
         $balita->update($data);
 
@@ -114,7 +140,10 @@ class BalitaController extends Controller
 
     public function destroy(Balita $balita)
     {
+        // Hapus pengukuran terkait dulu (jaga-jaga jika cascade belum aktif)
+        $balita->pengukuran()->delete();
         $balita->delete();
+
         return redirect()->route('admin.balita.index')
                          ->with('success', 'Data balita berhasil dihapus.');
     }

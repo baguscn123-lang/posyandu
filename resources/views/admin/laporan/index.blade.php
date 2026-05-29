@@ -5,234 +5,320 @@
 
 @section('breadcrumb')
     <li class="breadcrumb-item"><a href="{{ route('admin.dashboard') }}">Dashboard</a></li>
-    <li class="breadcrumb-item active">Laporan & Grafik</li>
-@endsection
-
-@section('extra-css')
-<style>
-    .status-badge { font-size: .75rem; padding: 4px 10px; border-radius: 20px; }
-    .stat-card { border-radius: 12px; }
-</style>
+    <li class="breadcrumb-item active">Laporan</li>
 @endsection
 
 @section('content')
 
-{{-- Filter Form --}}
+{{-- ── Filter ── --}}
 <div class="card mb-4">
-    <div class="card-header bg-light">
-        <h6 class="mb-0"><i class="fas fa-filter mr-2 text-primary"></i>Filter Laporan</h6>
-    </div>
-    <div class="card-body">
-        <form method="GET" action="{{ route('admin.laporan.index') }}" class="row align-items-end">
-            <div class="col-md-3 mb-2 mb-md-0">
-                <label class="small font-weight-bold">Bulan</label>
+    <div class="card-body py-3">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-2">
+                <label class="form-label mb-1" style="font-size:.75rem;color:var(--text-muted);">Bulan</label>
                 <select name="bulan" class="form-control form-control-sm">
-                    @for($m = 1; $m <= 12; $m++)
+                    <option value="0" {{ $bulan == 0 ? 'selected' : '' }}>-- Semua Bulan --</option>
+                    @for($m=1;$m<=12;$m++)
                         <option value="{{ $m }}" {{ $bulan == $m ? 'selected' : '' }}>
-                            {{ \Carbon\Carbon::create()->month($m)->translatedFormat('F') }}
+                            {{ \Carbon\Carbon::create()->month($m)->format('F') }}
                         </option>
                     @endfor
                 </select>
             </div>
-            <div class="col-md-2 mb-2 mb-md-0">
-                <label class="small font-weight-bold">Tahun</label>
-                <select name="tahun" class="form-control form-control-sm">
-                    @for($y = now()->year; $y >= now()->year - 3; $y--)
-                        <option value="{{ $y }}" {{ $tahun == $y ? 'selected' : '' }}>{{ $y }}</option>
-                    @endfor
-                </select>
+            <div class="col-md-1">
+                <label class="form-label mb-1" style="font-size:.75rem;color:var(--text-muted);">Tahun</label>
+                <input type="number" name="tahun" class="form-control form-control-sm"
+                       value="{{ $tahun }}" min="2020" max="{{ date('Y') }}">
             </div>
-            <div class="col-md-4 mb-2 mb-md-0">
-                <label class="small font-weight-bold">Posyandu</label>
+            <div class="col-md-2">
+                <label class="form-label mb-1" style="font-size:.75rem;color:var(--text-muted);">Posyandu</label>
                 <select name="posyandu_id" class="form-control form-control-sm">
-                    <option value="">-- Semua Posyandu --</option>
+                    <option value="">-- Semua --</option>
                     @foreach($posyandu as $p)
-                        <option value="{{ $p->id }}" {{ $posyanduId == $p->id ? 'selected' : '' }}>
-                            {{ $p->nama }}
-                        </option>
+                        <option value="{{ $p->id }}" {{ $posyanduId == $p->id ? 'selected' : '' }}>{{ $p->nama }}</option>
                     @endforeach
                 </select>
             </div>
-            <div class="col-md-3">
-                <button type="submit" class="btn btn-primary btn-sm mr-1">
-                    <i class="fas fa-search mr-1"></i> Tampilkan
+            <div class="col-md-2">
+                <label class="form-label mb-1" style="font-size:.75rem;color:var(--text-muted);">Kecamatan</label>
+                <select name="kecamatan" class="form-control form-control-sm">
+                    <option value="">-- Semua Kecamatan --</option>
+                    @foreach($daftarKecamatan as $kec)
+                        <option value="{{ $kec }}" {{ $kecamatan === $kec ? 'selected' : '' }}>{{ $kec }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label mb-1" style="font-size:.75rem;color:var(--text-muted);">Kota</label>
+                <select name="kota" class="form-control form-control-sm">
+                    <option value="">-- Semua Kota --</option>
+                    @foreach($daftarKota as $kt)
+                        <option value="{{ $kt }}" {{ $kota === $kt ? 'selected' : '' }}>{{ $kt }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div class="col-md-1">
+                <button type="submit" class="btn btn-primary btn-sm w-100">
+                    <i class="fas fa-filter"></i>
                 </button>
-                <a href="{{ route('admin.laporan.export-pdf', request()->query()) }}"
-                   class="btn btn-danger btn-sm mr-1">
-                    <i class="fas fa-file-pdf mr-1"></i> PDF
-                </a>
-                <a href="{{ route('admin.laporan.export-excel', request()->query()) }}"
-                   class="btn btn-success btn-sm">
-                    <i class="fas fa-file-excel mr-1"></i> Excel
+            </div>
+            <div class="col-md-1">
+                <a href="{{ route('admin.laporan.index') }}" class="btn btn-outline-secondary btn-sm w-100">
+                    <i class="fas fa-times"></i>
                 </a>
             </div>
         </form>
     </div>
 </div>
 
-{{-- Stat Cards --}}
-<div class="row mb-4">
-    <div class="col-md-3 col-6">
-        <div class="info-box stat-card">
-            <span class="info-box-icon bg-primary"><i class="fas fa-baby"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Total Balita</span>
-                <span class="info-box-number">{{ $totalBalita }}</span>
+{{-- ── Stat Cards ── --}}
+<div class="row g-3 mb-4">
+    @php
+        $cards = [
+            ['Total Diukur',     $pengukuran->count(),  'fas fa-weight',             'brand'],
+            ['Balita Berisiko',  $berisiko->count(),    'fas fa-exclamation-triangle','red'],
+            ['Partisipasi',      $partisipasi.'%',      'fas fa-percentage',          'green'],
+            ['Balita Aktif',     $totalBalita,          'fas fa-baby',                'blue'],
+        ];
+    @endphp
+    @foreach($cards as [$label,$val,$icon,$color])
+    <div class="col-md-3">
+        <div class="card text-center py-3">
+            <i class="{{ $icon }} mb-1" style="font-size:1.4rem;color:var(--{{ $color }})"></i>
+            <div style="font-size:.72rem;color:var(--text-muted);text-transform:uppercase;">{{ $label }}</div>
+            <div style="font-size:1.8rem;font-weight:900;color:var(--text-h);">{{ $val }}</div>
+        </div>
+    </div>
+    @endforeach
+</div>
+
+{{-- ── Charts Row ── --}}
+<div class="row g-4 mb-4">
+    {{-- Distribusi Gizi --}}
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-chart-pie me-2" style="color:var(--brand2)"></i>Distribusi Gizi (BB/U)</div>
+            <div class="card-body">
+                <canvas id="giziChart" height="200"></canvas>
+                <div class="mt-3">
+                    @foreach($distribusiGizi as $status => $total)
+                    <div class="d-flex justify-content-between" style="font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border)">
+                        <span style="color:var(--text-muted)">{{ $status }}</span>
+                        <strong style="color:var(--text-h)">{{ $total }}</strong>
+                    </div>
+                    @endforeach
+                    @if($distribusiGizi->isEmpty())
+                        <p class="text-center" style="color:var(--text-muted);font-size:.8rem;margin-top:12px;">Tidak ada data</p>
+                    @endif
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-3 col-6">
-        <div class="info-box stat-card">
-            <span class="info-box-icon bg-success"><i class="fas fa-clipboard-check"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Diukur Bulan Ini</span>
-                <span class="info-box-number">{{ $diukurBulanIni }}</span>
+
+    {{-- Distribusi Tinggi --}}
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-chart-bar me-2" style="color:var(--teal)"></i>Distribusi Tinggi (TB/U)</div>
+            <div class="card-body">
+                <canvas id="tbuChart" height="200"></canvas>
+                <div class="mt-3">
+                    @foreach($distribusiTbu as $status => $total)
+                    <div class="d-flex justify-content-between" style="font-size:.8rem;padding:4px 0;border-bottom:1px solid var(--border)">
+                        <span style="color:var(--text-muted)">{{ $status }}</span>
+                        <strong style="color:var(--text-h)">{{ $total }}</strong>
+                    </div>
+                    @endforeach
+                    @if($distribusiTbu->isEmpty())
+                        <p class="text-center" style="color:var(--text-muted);font-size:.8rem;margin-top:12px;">Tidak ada data</p>
+                    @endif
+                </div>
             </div>
         </div>
     </div>
-    <div class="col-md-3 col-6">
-        <div class="info-box stat-card">
-            <span class="info-box-icon bg-warning"><i class="fas fa-percentage"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Partisipasi</span>
-                <span class="info-box-number">{{ $partisipasi }}%</span>
-            </div>
-        </div>
-    </div>
-    <div class="col-md-3 col-6">
-        <div class="info-box stat-card">
-            <span class="info-box-icon bg-danger"><i class="fas fa-exclamation-triangle"></i></span>
-            <div class="info-box-content">
-                <span class="info-box-text">Balita Berisiko</span>
-                <span class="info-box-number">{{ $berisiko->count() }}</span>
+
+    {{-- Z-Score per Posyandu --}}
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-header"><i class="fas fa-chart-line me-2" style="color:var(--green)"></i>Rata-rata Z-Score per Posyandu</div>
+            <div class="card-body">
+                <canvas id="zscore_chart" height="200"></canvas>
+                @if($chartZscore->isEmpty())
+                    <p class="text-center mt-3" style="color:var(--text-muted);font-size:.8rem;">Tidak ada data</p>
+                @endif
             </div>
         </div>
     </div>
 </div>
 
-{{-- Grafik Distribusi --}}
-<div class="row mb-4">
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-header bg-light">
-                <h6 class="mb-0"><i class="fas fa-chart-pie mr-2 text-primary"></i>Distribusi Status BB/U</h6>
-            </div>
-            <div class="card-body d-flex align-items-center justify-content-center">
-                @if($distribusiGizi->count())
-                    <canvas id="chartBBU" style="max-height:260px;"></canvas>
-                @else
-                    <div class="text-center text-muted py-4">
-                        <i class="fas fa-chart-pie fa-3x mb-2 opacity-25"></i><br>
-                        <small>Tidak ada data untuk periode ini</small>
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
-    <div class="col-md-6">
-        <div class="card h-100">
-            <div class="card-header bg-light">
-                <h6 class="mb-0"><i class="fas fa-chart-bar mr-2 text-info"></i>Distribusi Status TB/U</h6>
-            </div>
-            <div class="card-body d-flex align-items-center justify-content-center">
-                @if($distribusiTbu->count())
-                    <canvas id="chartTBU" style="max-height:260px;"></canvas>
-                @else
-                    <div class="text-center text-muted py-4">
-                        <i class="fas fa-chart-bar fa-3x mb-2 opacity-25"></i><br>
-                        <small>Tidak ada data untuk periode ini</small>
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
-</div>
-
-{{-- Tabel Detail --}}
-<div class="card">
-    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-        <h6 class="mb-0">
-            <i class="fas fa-table mr-2 text-primary"></i>
-            Detail Pengukuran —
-            <span class="text-primary">
-                {{ \Carbon\Carbon::create()->month($bulan)->translatedFormat('F') }} {{ $tahun }}
-            </span>
-        </h6>
-        <span class="badge badge-secondary">{{ $pengukuran->count() }} data</span>
+{{-- ── Tabel Balita Berisiko ── --}}
+@if($berisiko->count() > 0)
+<div class="card mb-4">
+    <div class="card-header" style="background:var(--red-bg);border-color:var(--red-border);">
+        <i class="fas fa-exclamation-triangle me-2" style="color:var(--red)"></i>
+        <span style="color:var(--red)">Balita Memerlukan Perhatian ({{ $berisiko->count() }})</span>
     </div>
     <div class="card-body p-0">
-        @if($pengukuran->count())
         <div class="table-responsive">
             <table class="table table-sm table-hover mb-0">
-                <thead class="thead-light">
+                <thead>
                     <tr>
-                        <th>#</th>
                         <th>Nama Balita</th>
                         <th>Posyandu</th>
-                        <th>Tgl Ukur</th>
-                        <th>BB (kg)</th>
-                        <th>TB (cm)</th>
-                        <th>Umur (bln)</th>
-                        <th>Status BB/U</th>
-                        <th>Status TB/U</th>
+                        <th>Kecamatan</th>
+                        <th>BB/U</th>
+                        <th>TB/U</th>
+                        <th>BB/TB</th>
+                        <th>Tanggal</th>
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach($pengukuran as $i => $p)
+                    @foreach($berisiko as $p)
                     <tr>
-                        <td class="text-muted small">{{ $i + 1 }}</td>
                         <td>
-                            <a href="{{ route('admin.balita.show', $p->balita) }}" class="font-weight-bold text-dark">
-                                {{ $p->balita->nama }}
-                            </a>
-                            <div class="text-muted" style="font-size:.72rem;">
-                                {{ $p->balita->jenis_kelamin === 'L' ? '♂' : '♀' }}
-                            </div>
+                            @if($p->balita)
+                                <a href="{{ route('admin.balita.show', $p->balita->id) }}" style="color:var(--brand2)">
+                                    {{ $p->balita->nama }}
+                                </a>
+                            @else
+                                <span style="color:var(--text-muted)">-</span>
+                            @endif
                         </td>
-                        <td class="small">{{ $p->posyandu->nama ?? '-' }}</td>
-                        <td class="small">{{ $p->tanggal_ukur->format('d/m/Y') }}</td>
-                        <td class="font-weight-bold">{{ $p->berat_badan }}</td>
-                        <td class="font-weight-bold">{{ $p->tinggi_badan }}</td>
-                        <td class="text-center">{{ $p->umur_bulan }}</td>
-                        <td>
-                            @php
-                                $colorBBU = match($p->status_bbu ?? '') {
-                                    'Gizi Buruk'  => 'danger',
-                                    'Gizi Kurang' => 'warning',
-                                    'Normal'      => 'success',
-                                    'Gizi Lebih'  => 'info',
-                                    default       => 'secondary',
-                                };
-                            @endphp
-                            <span class="badge badge-{{ $colorBBU }} status-badge">
-                                {{ $p->status_bbu ?? '-' }}
-                            </span>
-                        </td>
-                        <td>
-                            @php
-                                $colorTBU = match($p->status_tbu ?? '') {
-                                    'Sangat Pendek' => 'danger',
-                                    'Pendek'        => 'warning',
-                                    'Normal'        => 'success',
-                                    'Tinggi'        => 'info',
-                                    default         => 'secondary',
-                                };
-                            @endphp
-                            <span class="badge badge-{{ $colorTBU }} status-badge">
-                                {{ $p->status_tbu ?? '-' }}
-                            </span>
+                        <td style="font-size:.82rem;">{{ optional($p->posyandu)->nama ?? '-' }}</td>
+                        <td style="font-size:.82rem;color:var(--text-muted)">{{ optional($p->posyandu)->kecamatan ?? '-' }}</td>
+                        <td><span class="badge bg-{{ $p->status_gizi_color }}">{{ $p->status_bbu ?? '-' }}</span></td>
+                        <td><span class="badge bg-{{ $p->status_tbu_color }}">{{ $p->status_tbu ?? '-' }}</span></td>
+                        <td><span class="badge bg-secondary">{{ $p->status_bbtb ?? '-' }}</span></td>
+                        <td style="font-size:.8rem;color:var(--text-muted)">
+                            {{ $p->tanggal_ukur ? $p->tanggal_ukur->format('d M Y') : '-' }}
                         </td>
                     </tr>
                     @endforeach
                 </tbody>
             </table>
         </div>
-        @else
-            <div class="text-center py-5 text-muted">
-                <i class="fas fa-inbox fa-3x mb-2 opacity-25"></i><br>
-                Tidak ada data pengukuran untuk periode yang dipilih.
-            </div>
-        @endif
+    </div>
+</div>
+@endif
+
+{{-- ── Tabel Balita Belum Diukur ── --}}
+@if(isset($balitaBelumDiukur) && $balitaBelumDiukur->count() > 0)
+<div class="card mb-4">
+    <div class="card-header" style="background:var(--yellow-bg,rgba(245,158,11,.1));border-color:var(--yellow-border,rgba(245,158,11,.3));">
+        <i class="fas fa-clock me-2" style="color:var(--yellow,#f59e0b)"></i>
+        <span style="color:var(--yellow,#f59e0b)">Balita Belum Diukur Bulan Ini ({{ $balitaBelumDiukur->count() }})</span>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Nama Balita</th>
+                        <th>Umur</th>
+                        <th>Posyandu</th>
+                        <th>Pengukuran Terakhir</th>
+                        <th>Aksi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach($balitaBelumDiukur as $b)
+                    <tr>
+                        <td>
+                            <a href="{{ route('admin.balita.show', $b) }}" style="color:var(--brand2)">
+                                {{ $b->nama }}
+                            </a>
+                        </td>
+                        <td style="font-size:.82rem;">{{ $b->umur_text }}</td>
+                        <td style="font-size:.82rem;">{{ optional($b->posyandu)->nama ?? '-' }}</td>
+                        <td style="font-size:.82rem;color:var(--text-muted)">
+                            @php $lastUkur = $b->pengukuranTerakhir; @endphp
+                            @if($lastUkur)
+                                {{ $lastUkur->tanggal_ukur->format('d M Y') }}
+                                <span class="badge bg-{{ $lastUkur->status_gizi_color }} ms-1">{{ $lastUkur->status_bbu }}</span>
+                            @else
+                                <span style="color:var(--red,#f43f5e)">Belum pernah diukur</span>
+                            @endif
+                        </td>
+                        <td>
+                            <a href="{{ route('admin.pengukuran.create') }}?balita_id={{ $b->id }}"
+                               class="btn btn-sm" style="font-size:.75rem;background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);">
+                                <i class="fas fa-weight me-1"></i>Ukur Sekarang
+                            </a>
+                        </td>
+                    </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+@endif
+
+{{-- ── Tabel Semua Pengukuran ── --}}
+<div class="card">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <span><i class="fas fa-table me-2" style="color:var(--brand2)"></i>Detail Pengukuran</span>
+        <div class="d-flex gap-2">
+            <a href="{{ route('admin.laporan.export-pdf') }}?{{ request()->getQueryString() }}"
+               class="btn btn-sm" style="background:var(--red-bg);color:var(--red);border:1px solid var(--red-border);">
+                <i class="fas fa-file-pdf me-1"></i>PDF
+            </a>
+            <a href="{{ route('admin.laporan.export-excel') }}?{{ request()->getQueryString() }}"
+               class="btn btn-sm" style="background:var(--green-bg);color:var(--green);border:1px solid var(--green-border);">
+                <i class="fas fa-file-excel me-1"></i>Excel
+            </a>
+        </div>
+    </div>
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0" id="tabelPengukuran">
+                <thead>
+                    <tr>
+                        <th>No</th>
+                        <th>Nama Balita</th>
+                        <th>Posyandu</th>
+                        <th>Kecamatan</th>
+                        <th>Tanggal</th>
+                        <th>BB</th>
+                        <th>TB</th>
+                        <th>Z BB/U</th>
+                        <th>Status Gizi</th>
+                        <th>Status Tinggi</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse($pengukuran as $i => $p)
+                    <tr>
+                        <td>{{ $i+1 }}</td>
+                        <td>
+                            @if($p->balita)
+                                <a href="{{ route('admin.balita.show', $p->balita->id) }}" style="color:var(--brand2)">
+                                    {{ $p->balita->nama }}
+                                </a>
+                            @else
+                                <span style="color:var(--text-muted)">-</span>
+                            @endif
+                        </td>
+                        <td style="font-size:.8rem;">{{ optional($p->posyandu)->nama ?? '-' }}</td>
+                        <td style="font-size:.8rem;color:var(--text-muted)">{{ optional($p->posyandu)->kecamatan ?? '-' }}</td>
+                        <td style="font-size:.8rem;">{{ $p->tanggal_ukur ? $p->tanggal_ukur->format('d M Y') : '-' }}</td>
+                        <td>{{ $p->berat_badan }}</td>
+                        <td>{{ $p->tinggi_badan }}</td>
+                        <td style="font-weight:700;color:{{ $p->zscore_bbu < -2 ? 'var(--red)' : ($p->zscore_bbu > 2 ? 'var(--yellow)' : 'var(--green)') }}">
+                            {{ $p->zscore_bbu !== null ? ($p->zscore_bbu > 0 ? '+' : '') . $p->zscore_bbu : '-' }}
+                        </td>
+                        <td><span class="badge bg-{{ $p->status_gizi_color }}">{{ $p->status_bbu ?? '-' }}</span></td>
+                        <td><span class="badge bg-{{ $p->status_tbu_color }}">{{ $p->status_tbu ?? '-' }}</span></td>
+                    </tr>
+                    @empty
+                    <tr>
+                        <td colspan="10" class="text-center py-4" style="color:var(--text-muted)">
+                            Tidak ada data pengukuran untuk filter ini.
+                        </td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
@@ -240,55 +326,58 @@
 
 @section('extra-js')
 <script>
-@if($distribusiGizi->count())
-const labelsBBU = @json($distribusiGizi->keys());
-const dataBBU   = @json($distribusiGizi->values());
-const colorMap  = {
-    'Gizi Buruk':  '#dc3545',
-    'Gizi Kurang': '#ffc107',
-    'Normal':      '#198754',
-    'Gizi Lebih':  '#0dcaf0',
-};
-new Chart(document.getElementById('chartBBU'), {
+// ── Distribusi Gizi Chart ────────────────────────────────────
+@if($distribusiGizi->isNotEmpty())
+new Chart(document.getElementById('giziChart'), {
     type: 'doughnut',
     data: {
-        labels: labelsBBU,
-        datasets: [{
-            data: dataBBU,
-            backgroundColor: labelsBBU.map(l => colorMap[l] ?? '#6c757d'),
-            borderWidth: 2,
-        }]
+        labels: {!! json_encode($distribusiGizi->keys()) !!},
+        datasets: [{ data: {!! json_encode($distribusiGizi->values()) !!},
+            backgroundColor: ['#f43f5e','#f59e0b','#10b981','#38bdf8'], borderWidth:2 }]
+    },
+    options: { responsive:true, plugins:{ legend:{ position:'bottom', labels:{ color:'#a09ec0', font:{size:11} } } } }
+});
+@endif
+
+// ── TB/U Chart ───────────────────────────────────────────────
+@if($distribusiTbu->isNotEmpty())
+new Chart(document.getElementById('tbuChart'), {
+    type: 'bar',
+    data: {
+        labels: {!! json_encode($distribusiTbu->keys()) !!},
+        datasets: [{ label:'Jumlah', data: {!! json_encode($distribusiTbu->values()) !!},
+            backgroundColor: ['#f43f5e','#f59e0b','#10b981','#38bdf8'],
+            borderRadius: 8, borderWidth: 0 }]
     },
     options: {
-        plugins: { legend: { position: 'bottom' } },
-        cutout: '60%',
+        responsive:true,
+        plugins:{ legend:{ display:false } },
+        scales:{ x:{ ticks:{color:'#5a5880'}, grid:{color:'rgba(99,102,241,.06)'} },
+                 y:{ ticks:{color:'#5a5880'}, grid:{color:'rgba(99,102,241,.06)'}, beginAtZero:true } }
     }
 });
 @endif
 
-@if($distribusiTbu->count())
-const labelsTBU = @json($distribusiTbu->keys());
-const dataTBU   = @json($distribusiTbu->values());
-const colorTBU  = {
-    'Sangat Pendek': '#dc3545',
-    'Pendek':        '#ffc107',
-    'Normal':        '#198754',
-    'Tinggi':        '#0dcaf0',
-};
-new Chart(document.getElementById('chartTBU'), {
+// ── Z-Score per Posyandu Chart ───────────────────────────────
+@if($chartZscore->isNotEmpty())
+const zsData = @json($chartZscore);
+new Chart(document.getElementById('zscore_chart'), {
     type: 'bar',
     data: {
-        labels: labelsTBU,
-        datasets: [{
-            label: 'Jumlah Balita',
-            data: dataTBU,
-            backgroundColor: labelsTBU.map(l => colorTBU[l] ?? '#6c757d'),
-            borderRadius: 6,
-        }]
+        labels: zsData.map(d => d.nama),
+        datasets: [
+            { label:'BB/U', data: zsData.map(d => d.avg_bbu), backgroundColor:'rgba(99,102,241,.7)', borderRadius:6 },
+            { label:'TB/U', data: zsData.map(d => d.avg_tbu), backgroundColor:'rgba(16,185,129,.7)', borderRadius:6 },
+        ]
     },
     options: {
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+        responsive:true,
+        plugins:{ legend:{ labels:{ color:'#a09ec0', font:{size:10} } } },
+        scales:{
+            x:{ ticks:{color:'#5a5880',font:{size:9}}, grid:{color:'rgba(99,102,241,.06)'} },
+            y:{ ticks:{color:'#5a5880'}, grid:{color:'rgba(99,102,241,.06)'},
+                title:{display:true,text:'Rata-rata Z-Score',color:'#a09ec0',font:{size:10}} }
+        }
     }
 });
 @endif

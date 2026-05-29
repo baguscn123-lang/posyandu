@@ -17,9 +17,9 @@ class DatabaseSeeder extends Seeder
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
         // ── Buat Roles ──────────────────────────────────────────
-        $roleAdmin  = Role::firstOrCreate(['name' => 'admin']);
-        $roleKader  = Role::firstOrCreate(['name' => 'kader']);
-        $roleOrtu   = Role::firstOrCreate(['name' => 'ortu']);
+        $roleAdmin  = Role::firstOrCreate(['name' => 'admin',  'guard_name' => 'web']);
+        $roleKader  = Role::firstOrCreate(['name' => 'kader',  'guard_name' => 'web']);
+        $roleOrtu   = Role::firstOrCreate(['name' => 'ortu',   'guard_name' => 'web']);
 
         // ── Buat Permissions ─────────────────────────────────────
         $permissions = [
@@ -38,7 +38,7 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($permissions as $perm) {
-            Permission::firstOrCreate(['name' => $perm]);
+            Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
         }
 
         // ── Assign Permissions to Roles ──────────────────────────
@@ -58,7 +58,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         // ── Buat Posyandu Sample ──────────────────────────────────
-        $posyandu = Posyandu::firstOrCreate(
+        $posyandu1 = Posyandu::firstOrCreate(
             ['kode' => 'POS-001'],
             [
                 'nama'             => 'Posyandu Melati',
@@ -68,6 +68,21 @@ class DatabaseSeeder extends Seeder
                 'kota'             => 'Kota Bogor',
                 'penanggung_jawab' => 'Bidan Sari',
                 'telepon'          => '081234567890',
+                'status'           => 'active',
+            ]
+        );
+
+        $posyandu2 = Posyandu::firstOrCreate(
+            ['kode' => 'POS-002'],
+            [
+                'nama'             => 'Posyandu Mawar',
+                'alamat'           => 'Jl. Melati No. 5',
+                'kelurahan'        => 'Tanah Sareal',
+                'kecamatan'        => 'Tanah Sareal',
+                'kota'             => 'Kota Bogor',
+                'penanggung_jawab' => 'Bidan Rini',
+                'telepon'          => '081234567893',
+                'status'           => 'active',
             ]
         );
 
@@ -78,6 +93,7 @@ class DatabaseSeeder extends Seeder
                 'name'     => 'Administrator',
                 'password' => Hash::make('password'),
                 'phone'    => '081234567890',
+                'status'   => 'active',
             ]
         );
         $admin->assignRole('admin');
@@ -89,9 +105,18 @@ class DatabaseSeeder extends Seeder
                 'name'     => 'Kader Melati',
                 'password' => Hash::make('password'),
                 'phone'    => '081234567891',
+                'status'   => 'active',
             ]
         );
         $kader->assignRole('kader');
+
+        // Hubungkan kader ke Posyandu Melati
+        $kader->kaderPosyandus()->syncWithoutDetaching([
+            $posyandu1->id => [
+                'status'    => 'active',
+                'joined_at' => now(),
+            ],
+        ]);
 
         // ── Buat User Orang Tua ───────────────────────────────────
         $ortu = User::firstOrCreate(
@@ -100,13 +125,20 @@ class DatabaseSeeder extends Seeder
                 'name'     => 'Budi Santoso',
                 'password' => Hash::make('password'),
                 'phone'    => '081234567892',
+                'status'   => 'active',
             ]
         );
         $ortu->assignRole('ortu');
 
+        $this->command->info('');
         $this->command->info('✅ Seeder selesai!');
-        $this->command->info('   Admin  : admin@posyandu.id  | password');
-        $this->command->info('   Kader  : kader@posyandu.id  | password');
-        $this->command->info('   Ortu   : ortu@posyandu.id   | password');
+        $this->command->table(
+            ['Role', 'Email', 'Password'],
+            [
+                ['admin', 'admin@posyandu.id', 'password'],
+                ['kader', 'kader@posyandu.id', 'password'],
+                ['ortu',  'ortu@posyandu.id',  'password'],
+            ]
+        );
     }
 }

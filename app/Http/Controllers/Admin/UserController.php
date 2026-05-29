@@ -4,116 +4,131 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Models\Posyandu;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $query = User::with('roles');
+        $query = User::with(['roles', 'kaderPosyandus']);
 
-        if ($request->filled('search')) {
-            $query->where('name', 'like', '%' . $request->search . '%')
-                  ->orWhere('email', 'like', '%' . $request->search . '%');
-        }
-
+        // Filter role
         if ($request->filled('role')) {
-            $query->role($request->role);
+            $query->whereHas('roles', fn($q) => $q->where('name', $request->role));
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->status);
+        // Search
+        if ($request->filled('search')) {
+            $search = $request->search;
+            $query->where(function($q) use ($search) {
+                $q->where('name', 'like', "%$search%")
+                  ->orWhere('email', 'like', "%$search%");
+            });
         }
 
-        $users = $query->orderBy('name')->paginate(15)->withQueryString();
-        $roles = Role::orderBy('name')->get();
+        $users = $query->orderBy('name')->paginate(15);
 
-        return view('admin.users.index', compact('users', 'roles'));
+        return view('admin.users.index', compact('users'));
     }
 
     public function create()
     {
-        $roles = Role::orderBy('name')->get();
-        return view('admin.users.create', compact('roles'));
+        $posyandus = Posyandu::where('status', 'active')->orderBy('nama')->get();
+        return view('admin.users.form', compact('posyandus'));
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'name'     => 'required|string|max:100',
-            'email'    => 'required|email|unique:users,email',
-            'password' => 'required|string|min:8|confirmed',
-            'phone'    => 'nullable|string|max:20',
-            'address'  => 'nullable|string',
-            'role'     => 'required|exists:roles,name',
-            'status'   => 'required|in:active,inactive',
+        $request->validate([
+            'name'       => ['required', 'string', 'max:255'],
+            'email'      => ['required', 'email', 'unique:users,email'],
+            'phone'      => ['nullable', 'string', 'max:20'],
+            'address'    => ['nullable', 'string', 'max:500'],
+            'status'     => ['required', 'in:active,inactive'],
+            'role'       => ['required', 'in:admin,kader,ortu'],
+            'posyandu_id'=> ['required_if:role,kader', 'nullable', 'exists:posyandu,id'],
+            'password'   => ['required', 'confirmed', Password::min(8)],
         ]);
 
         $user = User::create([
-            'name'     => $data['name'],
-            'email'    => $data['email'],
-            'password' => Hash::make($data['password']),
-            'phone'    => $data['phone'],
-            'address'  => $data['address'],
-            'status'   => $data['status'],
+            'name'     => $request->name,
+            'email'    => $request->email,
+            'phone'    => $request->phone,
+            'address'  => $request->address,
+            'status'   => $request->status,
+            'password' => Hash::make($request->password),
         ]);
 
-        $user->assignRole($data['role']);
+        $user->assignRole($request->role);
+
+        if ($request->role === 'kader' && $request->posyandu_id) {
+            $user->kaderPosyandus()->attach($request->posyandu_id, [
+                'status'    => 'active',
+                'joined_at' => now(),
+            ]);
+        }
 
         return redirect()->route('admin.users.index')
-                         ->with('success', 'User berhasil ditambahkan.');
+                         ->with('success', "User {$user->name} berhasil ditambahkan.");
     }
-
-    public function show(User $user)
-{
-    $user->load(['roles', 'balita.posyandu']); // tambah balita
-    return view('admin.users.show', compact('user'));
-}
 
     public function edit(User $user)
     {
-        $roles = Role::orderBy('name')->get();
-        return view('admin.users.edit', compact('user', 'roles'));
+        $posyandus = Posyandu::where('status', 'active')->orderBy('nama')->get();
+        $user->load('roles', 'kaderPosyandus');
+        return view('admin.users.form', compact('user', 'posyandus'));
     }
 
     public function update(Request $request, User $user)
     {
-        $data = $request->validate([
-            'name'     => 'required|string|max:100',
-            'email'    => 'required|email|unique:users,email,' . $user->id,
-            'password' => 'nullable|string|min:8|confirmed',
-            'phone'    => 'nullable|string|max:20',
-            'address'  => 'nullable|string',
-            'role'     => 'required|exists:roles,name',
-            'status'   => 'required|in:active,inactive',
+        $request->validate([
+            'name'       => ['required', 'string', 'max:255'],
+            'email'      => ['required', 'email', "unique:users,email,{$user->id}"],
+            'phone'      => ['nullable', 'string', 'max:20'],
+            'address'    => ['nullable', 'string', 'max:500'],
+            'status'     => ['required', 'in:active,inactive'],
+            'role'       => ['required', 'in:admin,kader,ortu'],
+            'posyandu_id'=> ['required_if:role,kader', 'nullable', 'exists:posyandu,id'],
+            'password'   => ['nullable', 'confirmed', Password::min(8)],
         ]);
 
-        $user->update([
-            'name'     => $data['name'],
-            'email'    => $data['email'],
-            'phone'    => $data['phone'],
-            'address'  => $data['address'],
-            'status'   => $data['status'],
-            ...($data['password'] ? ['password' => Hash::make($data['password'])] : []),
-        ]);
+        $data = $request->only('name', 'email', 'phone', 'address', 'status');
+        if ($request->filled('password')) {
+            $data['password'] = Hash::make($request->password);
+        }
 
-        $user->syncRoles([$data['role']]);
+        $user->update($data);
+
+        // Sync role
+        $user->syncRoles([$request->role]);
+
+        // Sync posyandu (kader)
+        if ($request->role === 'kader' && $request->posyandu_id) {
+            $user->kaderPosyandus()->sync([
+                $request->posyandu_id => ['status' => 'active', 'joined_at' => now()],
+            ]);
+        } else {
+            $user->kaderPosyandus()->detach();
+        }
 
         return redirect()->route('admin.users.index')
-                         ->with('success', 'Data user berhasil diperbarui.');
+                         ->with('success', "User {$user->name} berhasil diperbarui.");
     }
 
     public function destroy(User $user)
     {
         if ($user->id === auth()->id()) {
-            return redirect()->route('admin.users.index')
-                             ->with('error', 'Tidak dapat menghapus akun sendiri.');
+            return back()->with('error', 'Tidak bisa menghapus akun sendiri.');
         }
 
+        $name = $user->name;
         $user->delete();
+
         return redirect()->route('admin.users.index')
-                         ->with('success', 'User berhasil dihapus.');
+                         ->with('success', "User {$name} berhasil dihapus.");
     }
 }

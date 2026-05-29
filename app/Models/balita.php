@@ -12,7 +12,7 @@ class Balita extends Model
     protected $fillable = [
         'nik', 'nama', 'jenis_kelamin', 'tanggal_lahir', 'tempat_lahir',
         'nama_ayah', 'nama_ibu', 'alamat', 'telepon_ortu',
-        'posyandu_id', 'user_id', 'status',
+        'posyandu_id', 'ortu_user_id', 'status',
     ];
 
     protected $casts = [
@@ -20,14 +20,27 @@ class Balita extends Model
     ];
 
     // ── Relasi ──────────────────────────────────────────────────
+
     public function posyandu()
     {
         return $this->belongsTo(Posyandu::class);
     }
 
+    /**
+     * Akun orang tua yang memiliki balita ini.
+     * Pakai ortu_user_id agar semantik jelas.
+     */
+    public function ortu()
+    {
+        return $this->belongsTo(User::class, 'ortu_user_id');
+    }
+
+    /**
+     * @deprecated Gunakan ortu()
+     */
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->ortu();
     }
 
     public function pengukuran()
@@ -41,6 +54,7 @@ class Balita extends Model
     }
 
     // ── Accessor ────────────────────────────────────────────────
+
     public function getUmurBulanAttribute(): int
     {
         return Carbon::parse($this->tanggal_lahir)->diffInMonths(now());
